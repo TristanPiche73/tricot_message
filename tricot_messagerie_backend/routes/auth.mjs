@@ -32,7 +32,7 @@ router.post("/register", async (req, res) => {
   }
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", async (req, res, next) => {
   const { email, password } = req.body ?? {};
 
   if (
@@ -51,10 +51,45 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "invalid email or password" });
     }
 
-    return res.status(200).json({ id: user.id, username: user.username });
+    return req.session.regenerate((error) => {
+      if (error) {
+        return next(error);
+      }
+      req.session.userId = user.id;
+
+      req.session.save((error) => {
+        if (error) {
+          return next(error);
+        }
+        return res.status(200).json({
+          id: user.id,
+          username: user.username,
+        });
+      });
+    });
   } catch {
     return res.status(500).json({ error: "Unable to verifiy credentials." });
   }
+});
+
+router.get("/me", (req, res) => {
+  const userId = req.session?.userId;
+
+  if (!userId) {
+    return res.status(401).json({ error: "Login required" });
+  }
+
+  return res.json({ id: userId });
+});
+
+router.post("/logout", (req, res, next) => {
+  req.session.destroy((error) => {
+    if (error) {
+      return next(error);
+    }
+    res.clearCookie("tricot.sid", { path: "/" });
+    return res.sendStatus(204);
+  });
 });
 
 export default router;
