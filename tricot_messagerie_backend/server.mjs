@@ -1,8 +1,31 @@
 import express from "express";
 import { db } from "./db.mjs";
 import authRouter from "./routes/auth.mjs";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 
 const app = express();
+const PgSessionStore = connectPgSimple(session);
+const sessionSecret = process.env.SESSION_SECRET;
+
+if (!sessionSecret) {
+  throw new Error("SESSION_SECRET is missing from .env");
+}
+app.use(
+  session({
+    name: "tricot.sid",
+    secret: sessionSecret,
+    store: new PgSessionStore({ pool: db, createTableIfMissing: true }),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 24 * 60 * 60 * 1000,
+    },
+  }),
+);
 app.use("/api/auth", express.json({ limit: "8kb" }), authRouter);
 
 app.get("/api/db-test", async (req, res) => {
