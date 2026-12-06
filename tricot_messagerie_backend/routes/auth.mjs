@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { createUser } from "../users.mjs";
+import { createUser, findUser } from "../users.mjs";
+import { verifyPassword } from "../passwordHash.mjs";
 
 const router = Router();
 
@@ -28,6 +29,31 @@ router.post("/register", async (req, res) => {
         .json({ error: "An account with these details already exists." });
     }
     return res.status(500).json({ error: "Unable to create the account" });
+  }
+});
+
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body ?? {};
+
+  if (
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof password !== "string" ||
+    !password.trim()
+  ) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+
+  try {
+    const user = await findUser(email);
+
+    if (!user || !(await verifyPassword(user.password_hash, password))) {
+      return res.status(401).json({ error: "invalid email or password" });
+    }
+
+    return res.status(200).json({ id: user.id, username: user.username });
+  } catch {
+    return res.status(500).json({ error: "Unable to verifiy credentials." });
   }
 });
 
