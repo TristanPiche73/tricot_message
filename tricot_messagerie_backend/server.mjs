@@ -1,9 +1,9 @@
-import "dotenv/config";
 import express from "express";
-import pg from "pg";
+import { db } from "./db.mjs";
+import authRouter from "./routes/auth.mjs";
 
 const app = express();
-const db = new pg.Pool();
+app.use("/api/auth", express.json({ limit: "8kb" }), authRouter);
 
 app.get("/api/db-test", async (req, res) => {
   try {
